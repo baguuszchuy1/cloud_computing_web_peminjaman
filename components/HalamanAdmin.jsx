@@ -49,7 +49,7 @@ export default function Admin() {
   const tunggak = telat.reduce((s, x) => s + dendaHitung(x), 0) + unpaid.reduce((s, x) => s + x.denda, 0);
   const top = Object.entries(L.filter((x) => x.status !== "ditolak").reduce((o, x) => { const k = x.items?.nama; o[k] = (o[k] || 0) + x.qty; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const list = (a, m) => a.length ? a.map((l) => <LoanCard key={l.id} l={l} admin onAct={act} />) : <Empty>{m}</Empty>;
-  return (<main className="mx-auto max-w-6xl px-4 py-10"><Head t="Panel Admin Prodi" p="Kelola pengajuan, pengembalian, denda, dan stok barang sekretariat." />
+  return (<main className="mx-auto max-w-6xl px-4 py-10"><Head t="Panel Admin Prodi Pendidikan Komputer" p="Kelola pengajuan, pengembalian, denda, dan stok barang sekretariat." />
     <Tabs v={tab} set={setTab} tabs={[["ringkasan", "Ringkasan"], ["pengajuan", "Pengajuan", n(["menunggu"]).length], ["dipinjam", "Sedang Dipinjam", telat.length], ["barang", "Kelola Barang"], ["riwayat", "Riwayat dan Denda"]]} />
     {tab === "ringkasan" && <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Tile i={Clock} n={n(["menunggu"]).length} l="Menunggu persetujuan" c="bg-amber-100 text-amber-900" /><Tile i={PackageCheck} n={dipinjam.length} l="Sedang dipinjam" c="bg-sky-100 text-sky-900" /><Tile i={AlertTriangle} n={telat.length} l="Terlambat kembali" c={telat.length ? "bg-rose-100 text-rose-900" : "bg-emerald-100 text-emerald-900"} /><Tile i={Wallet} n={rupiah(tunggak)} l="Denda belum lunas" c="bg-violet-100 text-violet-900" /></div>
