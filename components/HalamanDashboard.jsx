@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Clock, FileText, PackageCheck, Wallet } from "lucide-react";
+import { MapPin as Pin, MessageCircle } from "lucide-react";
+import { SEKRE, ADMIN, adaWa, waLink } from "../lib/info";
 import { supabase } from "../lib/supabase";
 import { useGuard } from "./Auth";
 import LoanCard from "./LoanCard";
@@ -34,6 +36,8 @@ export default function Dash() {
         <div className="flex-1"><h3 className="font-semibold">{l.items?.nama} × {l.qty}</h3><p className="text-sm text-slate-500">Kembali: {fdt(l.selesai)}</p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className={"h-full rounded-full " + (t ? "bg-rose-500" : "bg-blue-600")} style={{ width: p + "%" }} /></div>
           <p className={"mt-1.5 text-sm font-semibold " + (t ? "text-rose-600" : "text-blue-700")}>{sisaTxt(l)}{t ? " • denda " + rupiah(dendaHitung(l)) : ""}</p></div></div>; })}</div></>}
+    <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2"><div className={CARD + " flex gap-3"}><Pin className="mt-0.5 flex-none text-blue-600" size={20} /><div className="min-w-0 text-sm"><p className="font-bold">Ambil dan kembalikan barang di</p><p className="mt-1 break-words text-slate-600">{SEKRE.nama}<br />{SEKRE.alamat}</p><p className="mt-1 text-slate-500">{SEKRE.jam}</p></div></div>
+      <div className={CARD + " flex gap-3"}><MessageCircle className="mt-0.5 flex-none text-emerald-600" size={20} /><div className="min-w-0 text-sm"><p className="font-bold">Butuh bantuan? Hubungi admin</p><p className="mt-1 text-slate-600">{ADMIN.nama} • {ADMIN.wa}</p>{adaWa && <a href={waLink(ADMIN.wa)} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-emerald-700 underline">Chat WhatsApp</a>}</div></div></div>
     <H2>Pengajuan saya</H2><Tabs v={tab} set={setTab} tabs={[["status", "Status Peminjaman"], ["riwayat", "Riwayat"]]} />
     {show.length ? show.map((l) => <LoanCard key={l.id} l={l} onAct={act} />) : <Empty>Belum ada data di bagian ini.</Empty>}
     <H2>Pinjam lagi</H2><div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2">{items.map((i) => <Link key={i.id} href={"/ajukan?item=" + i.id} className={CARD + " w-44 flex-none !p-2.5 transition"}><ItemImg item={i} className="aspect-square rounded-lg" /><p className="mt-2 text-sm font-semibold leading-tight">{i.nama}</p><p className={"text-xs " + (i.stok - i.dipinjam > 0 ? "text-emerald-600" : "text-rose-600")}>{i.stok - i.dipinjam > 0 ? (i.stok - i.dipinjam) + " tersedia" : "Sedang habis"}</p></Link>)}</div>

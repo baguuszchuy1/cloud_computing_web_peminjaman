@@ -1,20 +1,25 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, AlertTriangle, Minus, Plus, Clock3 } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Minus, Plus, Clock3, MapPin } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useGuard } from "./Auth";
 import { Head } from "./Bits";
 import ItemImg from "./ItemImg";
+import { SEKRE, SYARAT } from "../lib/info";
 import { bP, CARD, IN, ymd, hm, rupiah, fdt, durasi } from "../lib/ui";
-const lbl = "mb-1.5 block text-sm font-semibold";
+const lbl = "mb-1.5 block text-sm font-semibold", I2 = IN + " min-w-0";
 const dt = (d, t) => new Date(d + "T" + t);
 export default function Ajukan() {
-  const { user } = useGuard("mahasiswa"), r = useRouter(), [items, setItems] = useState([]), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [cek, setCek] = useState(null);
-  const [f, setF] = useState(() => { const s = new Date(); s.setMinutes(0, 0, 0); s.setHours(s.getHours() + 1); const e = new Date(+s + 72e5); return { item_id: "", qty: 1, d1: ymd(s), t1: hm(s), d2: ymd(e), t2: hm(e), tujuan: "" }; });
-  useEffect(() => { supabase.from("item_stock").select("*").order("nama").then(({ data }) => { setItems(data || []); const id = new URLSearchParams(location.search).get("item"); setF((p) => ({ ...p, item_id: id || (data && data[0] ? String(data[0].id) : "") })); }); }, []);
+  const { user, profile } = useGuard("mahasiswa"), r = useRouter(), [items, setItems] = useState([]), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [cek, setCek] = useState(null);
+  const [f, setF] = useState(() => { const s = new Date(); s.setMinutes(0, 0, 0); s.setHours(s.getHours() + 1); const e = new Date(+s + 72e5); return { item_id: "", qty: 1, d1: ymd(s), t1: hm(s), d2: ymd(e), t2: hm(e), tujuan: "", nama: "", nim: "", wa: "", setuju: false }; });
+  useEffect(() => { supabase.from("item_stock").select("*").order("nama").then(({ data }) => {
+    setItems(data || []); const p = new URLSearchParams(location.search), id = p.get("item"), tg = p.get("tgl");
+    setF((x) => ({ ...x, item_id: id || (data && data[0] ? String(data[0].id) : ""), ...(tg ? { d1: tg, d2: tg, t1: p.get("dari") || x.t1, t2: p.get("sampai") || x.t2 } : {}) })); }); }, []);
+  useEffect(() => { if (profile) setF((x) => ({ ...x, nama: x.nama || profile.nama || "", nim: x.nim || profile.nim || "", wa: x.wa || (typeof localStorage !== "undefined" && localStorage.getItem("pk_wa")) || "" })); }, [profile]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const it = items.find((i) => String(i.id) === String(f.item_id)), a = dt(f.d1, f.t1), b = dt(f.d2, f.t2), ok = !isNaN(a) && !isNaN(b) && b > a;
+  const it = items.find((i) => String(i.id) === String(f.item_id)), av = it ? it.stok - it.dipinjam : 0, a = dt(f.d1, f.t1), b = dt(f.d2, f.t2), ok = !isNaN(a) && !isNaN(b) && b > a;
   const chip = (h) => { const e = new Date(+a + h * 36e5); setF({ ...f, d2: ymd(e), t2: hm(e) }); };
   useEffect(() => {
     if (!it || !ok || !user) { setCek(null); return; }
@@ -28,42 +33,52 @@ export default function Ajukan() {
   const q = parseInt(f.qty) || 0, kurang = cek && q > cek.sisa, dobel = cek && cek.own.length > 0;
   async function submit(e) {
     e.preventDefault(); setErr("");
+    if (!f.nama.trim() || !f.nim.trim()) return setErr("Nama dan NIM wajib diisi.");
+    if (!/^[0-9+\-\s]{9,16}$/.test(f.wa.trim())) return setErr("Nomor WhatsApp tidak valid. Contoh: 081234567890.");
     if (!it || q < 1 || !f.tujuan.trim()) return setErr("Lengkapi barang, jumlah, dan tujuan peminjaman.");
     if (!ok) return setErr("Waktu kembali harus setelah waktu pinjam.");
     if (a < new Date(Date.now() - 6e5)) return setErr("Waktu pinjam tidak boleh di masa lalu.");
     if (dobel) return setErr("Kamu sudah punya pengajuan barang ini pada waktu yang bersinggungan.");
     if (kurang) return setErr("Bentrok jadwal: hanya " + cek.sisa + " unit tersedia pada waktu tersebut.");
+    if (!f.setuju) return setErr("Centang persetujuan syarat dan ketentuan terlebih dahulu.");
     setBusy(true);
-    const { error } = await supabase.from("loans").insert({ user_id: user.id, item_id: it.id, qty: q, mulai: a.toISOString(), selesai: b.toISOString(), tujuan: f.tujuan.trim() });
+    const { error } = await supabase.from("loans").insert({ user_id: user.id, item_id: it.id, qty: q, mulai: a.toISOString(), selesai: b.toISOString(), tujuan: f.tujuan.trim(), nama_peminjam: f.nama.trim(), nim_peminjam: f.nim.trim(), no_wa: f.wa.trim(), setuju_syarat: true });
     setBusy(false);
     if (error) return setErr(error.message);
+    try { localStorage.setItem("pk_wa", f.wa.trim()); } catch (x) {}
     r.push("/dashboard");
   }
-  return (<main className="mx-auto max-w-6xl px-4 py-10"><Head t="Ajukan Peminjaman" p="Pilih barang dan tentukan waktunya. Bentrok jadwal dicek otomatis." />
-    <form onSubmit={submit} className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
-      <div className="space-y-6">
-        <section className={CARD}><h2 className="mb-3 text-lg font-semibold">1. Pilih barang</h2>
-          <div className="grid max-h-72 grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-3">
-            {items.map((i) => <button type="button" key={i.id} onClick={() => setF({ ...f, item_id: String(i.id) })} className={"overflow-hidden rounded-xl border-2 text-left transition " + (String(i.id) === String(f.item_id) ? "border-blue-600 ring-4 ring-blue-100" : "border-slate-200 hover:border-blue-300")}>
-              <ItemImg item={i} className="aspect-square" /><div className="p-2.5"><p className="text-sm font-semibold leading-tight">{i.nama}</p><p className="text-xs text-slate-500">Stok {i.stok}</p></div></button>)}</div></section>
-        <section className={CARD}><h2 className="mb-3 text-lg font-semibold">2. Atur waktu dan jumlah</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div><label className={lbl}>Mulai pinjam</label><div className="flex gap-2"><input type="date" className={IN} value={f.d1} onChange={set("d1")} /><input type="time" className={IN + " !w-32"} value={f.t1} onChange={set("t1")} /></div></div>
-            <div><label className={lbl}>Waktu kembali</label><div className="flex gap-2"><input type="date" className={IN} value={f.d2} min={f.d1} onChange={set("d2")} /><input type="time" className={IN + " !w-32"} value={f.t2} onChange={set("t2")} /></div></div></div>
+  const Sec = ({ n, t, children }) => <section className={CARD}><h2 className="mb-4 font-display text-lg font-bold">{n}. {t}</h2>{children}</section>;
+  return (<main className="mx-auto max-w-6xl px-4 py-10"><Head t="Ajukan Peminjaman" p="Lengkapi data, pilih barang, dan tentukan waktunya. Bentrok jadwal dicek otomatis." />
+    <form onSubmit={submit} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="min-w-0 space-y-6">
+        <Sec n="1" t="Data peminjam"><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div><label className={lbl}>Nama lengkap</label><input className={I2} value={f.nama} onChange={set("nama")} /></div>
+          <div><label className={lbl}>NIM</label><input className={I2} value={f.nim} onChange={set("nim")} inputMode="numeric" /></div>
+          <div className="sm:col-span-2"><label className={lbl}>No. WhatsApp</label><input className={I2} value={f.wa} onChange={set("wa")} inputMode="tel" placeholder="Contoh: 081234567890" /><p className="mt-1 text-xs text-slate-500">Dipakai admin untuk menghubungi kamu terkait peminjaman.</p></div></div></Sec>
+        <Sec n="2" t="Pilih barang"><div className="grid max-h-72 grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-3">
+          {items.map((i) => <button type="button" key={i.id} onClick={() => setF({ ...f, item_id: String(i.id) })} className={"min-w-0 overflow-hidden rounded-xl border-2 text-left transition " + (String(i.id) === String(f.item_id) ? "border-blue-600 ring-4 ring-blue-100" : "border-slate-200 hover:border-blue-300")}>
+            <ItemImg item={i} className="aspect-square" /><div className="p-2.5"><p className="text-sm font-semibold leading-tight">{i.nama}</p><p className="text-xs text-slate-500">Stok {i.stok}</p></div></button>)}</div></Sec>
+        <Sec n="3" t="Atur waktu dan jumlah"><div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div><label className={lbl}>Mulai pinjam</label><div className="flex gap-2"><input type="date" className={I2} value={f.d1} onChange={set("d1")} /><input type="time" className={I2 + " !w-28 flex-none"} value={f.t1} onChange={set("t1")} /></div></div>
+          <div><label className={lbl}>Waktu kembali</label><div className="flex gap-2"><input type="date" className={I2} value={f.d2} min={f.d1} onChange={set("d2")} /><input type="time" className={I2 + " !w-28 flex-none"} value={f.t2} onChange={set("t2")} /></div></div></div>
           <div className="mt-3 flex flex-wrap items-center gap-2"><span className="text-sm text-slate-500">Durasi cepat:</span>{[["2 jam", 2], ["4 jam", 4], ["1 hari", 24], ["3 hari", 72]].map(([t, h]) => <button type="button" key={t} onClick={() => chip(h)} className="rounded-full border border-slate-200 px-3.5 py-1 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700">{t}</button>)}</div>
           <label className={lbl + " mt-5"}>Jumlah unit</label>
-          <div className="inline-flex items-center rounded-xl border border-slate-200"><button type="button" onClick={() => setF({ ...f, qty: Math.max(1, q - 1) })} className="p-3 text-slate-600 hover:text-blue-700"><Minus size={18} /></button><input type="number" min="1" value={f.qty} onChange={set("qty")} className="w-16 border-x border-slate-200 py-2 text-center font-semibold outline-none" /><button type="button" onClick={() => setF({ ...f, qty: q + 1 })} className="p-3 text-slate-600 hover:text-blue-700"><Plus size={18} /></button></div></section>
-        <section className={CARD}><h2 className="mb-3 text-lg font-semibold">3. Tujuan peminjaman</h2>
-          <textarea rows="3" className={IN} value={f.tujuan} onChange={set("tujuan")} placeholder="Contoh: seminar proposal, kegiatan himpunan, rapat angkatan" /></section>
+          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white"><button type="button" onClick={() => setF({ ...f, qty: Math.max(1, q - 1) })} className="p-3 text-slate-600 hover:text-blue-700"><Minus size={18} /></button><input type="number" min="1" value={f.qty} onChange={set("qty")} className="w-16 border-x border-slate-200 py-2 text-center font-semibold outline-none" /><button type="button" onClick={() => setF({ ...f, qty: q + 1 })} className="p-3 text-slate-600 hover:text-blue-700"><Plus size={18} /></button></div></Sec>
+        <Sec n="4" t="Tujuan peminjaman"><textarea rows="3" className={I2} value={f.tujuan} onChange={set("tujuan")} placeholder="Contoh: seminar proposal, kegiatan himpunan, rapat angkatan" /></Sec>
+        <Sec n="5" t="Persetujuan">
+          <details className="rounded-xl bg-slate-50 p-4 text-sm"><summary className="cursor-pointer font-semibold text-blue-700">Baca syarat dan ketentuan</summary><ol className="mt-3 list-decimal space-y-2 pl-5 text-slate-700">{SYARAT.map((s) => <li key={s}>{s}</li>)}</ol></details>
+          <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm"><input type="checkbox" checked={f.setuju} onChange={(e) => setF({ ...f, setuju: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none accent-blue-600" /><span>Saya telah membaca dan menyetujui <Link href="/informasi#syarat" target="_blank" className="font-semibold text-blue-700 underline">syarat dan ketentuan</Link> peminjaman, serta menyatakan data yang saya isi benar.</span></label></Sec>
       </div>
-      <aside className={CARD + " space-y-4 lg:sticky lg:top-24"}>
-        {it && <><ItemImg item={it} className="aspect-square rounded-xl" /><h3 className="text-lg font-semibold">{it.nama}</h3></>}
-        <dl className="space-y-2 text-sm"><div className="flex justify-between"><dt className="text-slate-500">Mulai</dt><dd className="font-semibold">{ok ? fdt(a) : "-"}</dd></div><div className="flex justify-between"><dt className="text-slate-500">Kembali</dt><dd className="font-semibold">{ok ? fdt(b) : "-"}</dd></div><div className="flex justify-between"><dt className="text-slate-500">Durasi</dt><dd className="font-semibold">{ok ? durasi(a, b) : "-"}</dd></div><div className="flex justify-between"><dt className="text-slate-500">Jumlah</dt><dd className="font-semibold">{q} unit</dd></div></dl>
+      <aside className={CARD + " min-w-0 space-y-4 lg:sticky lg:top-24"}>
+        {it && <><ItemImg item={it} className="aspect-square rounded-xl" /><h3 className="text-lg font-bold">{it.nama}</h3></>}
+        <dl className="space-y-2 text-sm">{[["Mulai", ok ? fdt(a) : "-"], ["Kembali", ok ? fdt(b) : "-"], ["Durasi", ok ? durasi(a, b) : "-"], ["Jumlah", q + " unit"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-slate-500">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}</dl>
         {!ok && <p className="flex gap-2 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800"><Clock3 size={18} className="flex-none" />Waktu kembali harus setelah waktu pinjam.</p>}
         {cek && !dobel && !kurang && <p className="flex gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800"><CheckCircle2 size={18} className="flex-none" />Tersedia: {cek.sisa} unit pada waktu ini.</p>}
         {cek && kurang && <p className="flex gap-2 rounded-xl bg-rose-50 p-3 text-sm font-medium text-rose-700"><AlertTriangle size={18} className="flex-none" />Bentrok jadwal. Pada waktu ini hanya {cek.sisa} unit tersedia. Kurangi jumlah atau ganti waktu.</p>}
         {dobel && <p className="flex gap-2 rounded-xl bg-rose-50 p-3 text-sm font-medium text-rose-700"><AlertTriangle size={18} className="flex-none" />Kamu sudah punya pengajuan barang ini pada waktu yang bersinggungan ({fdt(cek.own[0].mulai)}).</p>}
         {it && <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Jika terlambat mengembalikan, denda <b>{rupiah(it.denda_per_hari)}</b> per hari per unit (dibulatkan ke atas).</p>}
+        <p className="flex gap-2 rounded-xl bg-blue-50 p-3 text-xs text-blue-900"><MapPin size={16} className="mt-0.5 flex-none" /><span>Ambil dan kembalikan di <b>{SEKRE.nama}</b>. {SEKRE.jam}.</span></p>
         <p className="min-h-5 text-sm font-semibold text-rose-600">{err}</p>
         <button disabled={busy || kurang || dobel || !ok} className={bP + " w-full py-3"}>{busy ? "Mengirim..." : "Kirim pengajuan"}</button>
       </aside></form></main>);

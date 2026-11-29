@@ -4,7 +4,7 @@ export default function Charts({ L }) {
   const max = Math.max(1, ...data.map((d) => d.n));
   const st = [["menunggu", "Menunggu", "#f59e0b"], ["disetujui", "Dipinjam", "#2563eb"], ["selesai", "Selesai", "#10b981"], ["ditolak", "Ditolak", "#f43f5e"]].map(([k, l, c]) => ({ l, c, n: L.filter((x) => x.status === k).length }));
   const tot = st.reduce((a, x) => a + x.n, 0) || 1, C = 2 * Math.PI * 40; let off = 0;
-  return (<div className="mt-6 grid gap-4 md:grid-cols-5">
+  return (<div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-5">
     <div className={CARD + " md:col-span-3"}><h3 className="font-bold">Pengajuan per bulan</h3><p className="text-sm text-slate-500">Enam bulan terakhir</p>
       <div className="mt-5 flex h-44 items-end gap-3">{data.map((d) => <div key={d.l} className="flex h-full flex-1 flex-col items-center justify-end gap-2"><span className="text-xs font-semibold text-slate-600">{d.n}</span><div className="w-full rounded-t-lg bg-gradient-to-t from-blue-600 to-cyan-400 transition-all duration-700" style={{ height: (d.n / max) * 100 + "%", minHeight: 4 }} /><span className="text-xs text-slate-500">{d.l}</span></div>)}</div></div>
     <div className={CARD + " md:col-span-2"}><h3 className="font-bold">Komposisi status</h3>

@@ -61,12 +61,12 @@ export default function Admin() {
     {tab === "dipinjam" && <><p className="mb-4 text-sm text-slate-500">Konfirmasi pengembalian langsung dari sini saat barang diterima. Denda dihitung otomatis jika terlambat.</p>{list(dipinjam, "Tidak ada barang yang sedang dipinjam.")}</>}
     {tab === "riwayat" && <><div className="mb-4 flex justify-end"><button onClick={() => unduhCSV(L)} className={bS}><Download size={16} />Unduh CSV</button></div>{list(n(["selesai", "ditolak"]), "Belum ada riwayat.")}</>}
     {tab === "barang" && <>
-      <form onSubmit={add} className={CARD + " mb-6 grid gap-3 sm:grid-cols-6"}>
+      <form onSubmit={add} className={CARD + " mb-6 grid grid-cols-1 gap-3 sm:grid-cols-6"}>
         <input required placeholder="Nama barang" className={IN + " sm:col-span-2"} value={f.nama} onChange={set("nama")} /><input required placeholder="Kategori" className={IN} value={f.kategori} onChange={set("kategori")} />
         <input type="number" min="0" title="Stok" placeholder="Stok" className={IN} value={f.stok} onChange={set("stok")} /><input type="number" min="0" title="Denda per hari" placeholder="Denda/hari" className={IN} value={f.denda_per_hari} onChange={set("denda_per_hari")} />
         <button className={bP}>Tambah</button>
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600 sm:col-span-6"><ImagePlus size={18} />Foto barang (opsional): <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files[0])} className="text-sm" /></label></form>
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{items.map((i) => <div key={i.id} className={CARD + " flex flex-col !p-3"}>
+        <label className="flex min-w-0 cursor-pointer flex-wrap items-center gap-2 text-sm text-slate-600 sm:col-span-6"><ImagePlus size={18} />Foto barang (opsional): <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files[0])} className="min-w-0 max-w-full text-sm" /></label></form>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">{items.map((i) => <div key={i.id} className={CARD + " flex flex-col !p-3"}>
         <ItemImg item={i} className="aspect-square rounded-xl" />
         <div className="flex-1 p-2"><h3 className="text-lg font-semibold leading-snug">{i.nama}</h3><p className="text-sm text-slate-500">{i.kategori}</p>
           <div className="mt-2 flex flex-wrap gap-2"><span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Stok {i.stok}</span><span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Denda {rupiah(i.denda_per_hari)}/hari</span></div></div>
