@@ -1,0 +1,5 @@
+NAME                IMAGE                    COMMAND                  SERVICE   CREATED             STATUS                       PORTS
+pinjamsekre-nginx   nginx:1.27-alpine        "/docker-entrypoint.…"   nginx     4 hours ago         Up 4 hours                   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+pinjamsekre-web1    pinjamsekre-web:latest   "docker-entrypoint.s…"   web1      About an hour ago   Up About an hour (healthy)   3000/tcp
+pinjamsekre-web2    pinjamsekre-web:latest   "docker-entrypoint.s…"   web2      About an hour ago   Up 23 minutes (healthy)      3000/tcp
+pinjamsekre-web3    pinjamsekre-web:latest   "docker-entrypoint.s…"   web3      About an hour ago   Up 23 minutes (healthy)      3000/tcp
